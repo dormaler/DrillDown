@@ -12,7 +12,8 @@ jobs:
           distribution: temurin
           java-version: 11
       - run: git apply --ignore-whitespace spiegeln.patch
-      - run: keytool -genkeypair -keystore "$HOME/key.jks" -alias key -storepass android123 -keypass android123 -keyalg RSA -validity 10000 -dname CN=Test
+      - run: git apply --ignore-whitespace spiegeln.patch speed.patch
+      - run: bash gradlew android:assembleFullDebug -Pkeypass_file="$GITHUB_WORKSPACE/key.p12" -Pkeypass_alias=key -Pkeypass_pwd=android123
       - run: bash gradlew android:assembleFullDebug -Pkeypass_file="$HOME/key.jks" -Pkeypass_alias=key -Pkeypass_pwd=android123
       - uses: actions/upload-artifact@v4
         with:
