@@ -1,0 +1,57 @@
+diff --git a/core/src/de/dakror/quarry/scenes/Game.java b/core/src/de/dakror/quarry/scenes/Game.java
+index 7c16941..68868c8 100644
+--- a/core/src/de/dakror/quarry/scenes/Game.java
++++ b/core/src/de/dakror/quarry/scenes/Game.java
+@@ -1853,6 +1853,8 @@ public class Game extends GameScene {
+         emptyAmb.stop();
+         baseAmb.stop();
+         ui.pauseButton.setChecked(false);
++        resetSpeed();
++        ui.speedButton.setChecked(false);
+ 
+         ui.destroyButton.setDisabled(false);
+         ui.destroyButton.setVisible(true);
+diff --git a/core/src/de/dakror/quarry/scenes/GameUi.java b/core/src/de/dakror/quarry/scenes/GameUi.java
+index 6aed857..c119af2 100644
+--- a/core/src/de/dakror/quarry/scenes/GameUi.java
++++ b/core/src/de/dakror/quarry/scenes/GameUi.java
+@@ -246,6 +246,7 @@ public class GameUi implements Ui {
+     public ImageButton destroyButton;
+     ImageButton cableRemoveButton;
+     public ImageButton pauseButton;
++    public ImageButton speedButton;
+     ImageButton copyButton;
+ 
+     // Resources
+@@ -619,6 +620,7 @@ public class GameUi implements Ui {
+             public void clicked(InputEvent event, float x, float y) {
+                 Quarry.Q.sound.play(Quarry.Q.clickSfx);
+                 Game.G.resetSpeed();
++                speedButton.setChecked(false);
+                 Game.G.setPaused(pauseButton.isChecked());
+             }
+         }, "button.pause");
+@@ -629,6 +631,23 @@ public class GameUi implements Ui {
+         pauseButton.setPosition(24 + Const.BUILD_RING_ITEM_SIZE, Const.UI_H - (Const.BUILD_RING_ITEM_SIZE + 12));
+         pauseButton.setName("pauseButton");
+         stage.addActor(pauseButton);
++
++        speedButton = roundButton(skin, skin.getDrawable("symb_ff"), new ClickListener() {
++            @Override
++            public void clicked(InputEvent event, float x, float y) {
++                Quarry.Q.sound.play(Quarry.Q.clickSfx);
++                Game.G.resetSpeed();
++                if (speedButton.isChecked()) {
++                    Game.G.increaseSpeed();
++                    Game.G.setPaused(false);
++                    pauseButton.setChecked(false);
++                }
++            }
++        }, "button.boost");
++        speedButton.getImageCell().size(36);
++        speedButton.setPosition(36 + 2 * Const.BUILD_RING_ITEM_SIZE, Const.UI_H - (Const.BUILD_RING_ITEM_SIZE + 12));
++        speedButton.setName("speedButton");
++        stage.addActor(speedButton);
+     }
+ 
+     public void rotateActiveStructure() {
