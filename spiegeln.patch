@@ -1,0 +1,160 @@
+diff --git a/core/src/de/dakror/quarry/scenes/GameUi.java b/core/src/de/dakror/quarry/scenes/GameUi.java
+index 3a4195d..6aed857 100644
+--- a/core/src/de/dakror/quarry/scenes/GameUi.java
++++ b/core/src/de/dakror/quarry/scenes/GameUi.java
+@@ -683,6 +683,12 @@ public class GameUi implements Ui {
+             Game.G.camControl.updateActiveElementPlaceable();
+             for (Structure<?> s : Game.G.activeStructureTrail.values())
+                 ((IFlippable) s).flip();
++        } else if (tooltipCurrentStructure != null && tooltipCurrentStructure.canMirror()) {
++            boolean mirrored = !tooltipCurrentStructure.isMirrored();
++            tooltipCurrentStructure.setMirrored(mirrored);
++            for (Structure<?> s : Game.G.activeStructureTrail.values())
++                s.setMirrored(mirrored);
++            Game.G.camControl.updateActiveElementPlaceable();
+         } else if (currentClickedStructure instanceof IFlippable) {
+             ((IFlippable) currentClickedStructure).flip();
+         }
+@@ -1319,6 +1325,7 @@ public class GameUi implements Ui {
+                     Game.G.activeStructure.x = -1;
+                     if (!(Game.G.activeStructure instanceof ElectricConveyorCore))
+                         Game.G.activeStructure.setUpDirection(Direction.North);
++                    Game.G.activeStructure.setMirrored(false);
+ 
+                     showOrHideRotateButton();
+                     showOrHideFlipButton();
+@@ -1488,7 +1495,8 @@ public class GameUi implements Ui {
+ 
+         if (Game.G.activeStructure == tooltipCurrentStructure || currentClickedStructure != null) {
+             flipButton.clearActions();
+-            if (tooltipCurrentStructure instanceof IFlippable || currentClickedStructure instanceof IFlippable) {
++            if (tooltipCurrentStructure instanceof IFlippable || currentClickedStructure instanceof IFlippable
++                    || (tooltipCurrentStructure != null && tooltipCurrentStructure.canMirror())) {
+                 flipButton.addAction(sequence(alpha(1), visible(true), moveTo(flipButton.getX(),
+                         tooltip.getY() + tooltip.getHeight() + 20, 0.15f, Interpolation.swingOut)));
+             } else {
+diff --git a/core/src/de/dakror/quarry/structure/base/Schema.java b/core/src/de/dakror/quarry/structure/base/Schema.java
+index 720b3b6..2190d0b 100644
+--- a/core/src/de/dakror/quarry/structure/base/Schema.java
++++ b/core/src/de/dakror/quarry/structure/base/Schema.java
+@@ -232,6 +232,9 @@ public class Schema {
+         Dock[] docks = new Dock[this.docks.length];
+         for (int i = 0; i < docks.length; i++) {
+             Dock d = this.docks[i];
++            if (structure.isMirrored()) {
++                d = new Dock(width - 1 - d.x, d.y, d.dir.dx != 0 ? d.dir.inv() : d.dir, d.type, d.filter);
++            }
+             if (structure.getUpDirection() != Direction.North) {
+                 float originX, originY;
+ 
+diff --git a/core/src/de/dakror/quarry/structure/base/Structure.java b/core/src/de/dakror/quarry/structure/base/Structure.java
+index 66971c0..01b009d 100644
+--- a/core/src/de/dakror/quarry/structure/base/Structure.java
++++ b/core/src/de/dakror/quarry/structure/base/Structure.java
+@@ -94,6 +94,8 @@ public abstract class Structure<T extends Schema> implements Savable, Region {
+      */
+     protected Direction upDirection;
+     protected Dock[] docks;
++    /** inputs/outputs are mirrored left-right (applied before rotation) */
++    protected boolean mirrored;
+ 
+     protected Structure(int x, int y, T schema) {
+         this.x = x;
+@@ -118,6 +120,26 @@ public abstract class Structure<T extends Schema> implements Savable, Region {
+         setDirty();
+     }
+ 
++    public boolean isMirrored() {
++        return mirrored;
++    }
++
++    public void setMirrored(boolean mirrored) {
++        this.mirrored = mirrored;
++        docks = schema.copyDocks(this);
++        setDirty();
++    }
++
++    /**
++     * Excluded: 1x1 (rotation is enough, shafts are linked pairs), stackables (parts must line up)
++     * and structures which handle their direction themselves.
++     */
++    public boolean canMirror() {
++        return schema.getDocks().length > 0 && (schema.width > 1 || schema.height > 1)
++                && !schema.has(Flags.NotRotatable) && !schema.has(Flags.Stackable)
++                && !(this instanceof IRotatable) && !(this instanceof IFlippable);
++    }
++
+     public Dock[] getDocks() {
+         return docks;
+     }
+@@ -393,6 +415,8 @@ public abstract class Structure<T extends Schema> implements Savable, Region {
+             rotation = 0;
+         }
+ 
++        int sx = mirrored ? -1 : 1;
++
+         // mirrored, saving texture space
+         if (getSchema().has(Flags.MirroredTextureHorizontal) || getSchema().has(Flags.MirroredTextureVertical)) {
+             if (getSchema().has(Flags.MirroredTextureHorizontal) && getSchema().has(Flags.MirroredTextureVertical)) {
+@@ -404,17 +428,17 @@ public abstract class Structure<T extends Schema> implements Savable, Region {
+                 spriter.add(getSchema().tex, x, y, z, originX, originY,
+                         width * (getSchema().has(Flags.MirroredTextureHorizontal) ? 0.5f : 1),
+                         height * (getSchema().has(Flags.MirroredTextureHorizontal) ? 1 : 0.5f),
+-                        1, 1, rotation);
++                        sx, 1, rotation);
+ 
+                 spriter.add(getSchema().tex, x, y, z, originX, originY,
+                         width * (getSchema().has(Flags.MirroredTextureHorizontal) ? 0.5f : 1),
+                         height * (getSchema().has(Flags.MirroredTextureHorizontal) ? 1 : 0.5f),
+-                        getSchema().has(Flags.MirroredTextureHorizontal) ? -1 : 1,
++                        getSchema().has(Flags.MirroredTextureHorizontal) ? -sx : sx,
+                         getSchema().has(Flags.MirroredTextureHorizontal) ? 1 : -1,
+                         rotation);
+             }
+         } else {
+-            spriter.add(getSchema().tex, x, y, z, originX, originY, width, height, 1, 1, rotation);
++            spriter.add(getSchema().tex, x, y, z, originX, originY, width, height, sx, 1, rotation);
+         }
+     }
+ 
+@@ -447,6 +471,7 @@ public abstract class Structure<T extends Schema> implements Savable, Region {
+             else
+                 s = (Structure<?>) getSchema().type.constr.newInstance(x, y);
+             s.setUpDirection(upDirection);
++            s.setMirrored(mirrored);
+             return s;
+         } catch (Exception e) {
+             Quarry.Q.pi.message(PlatformInterface.MSG_EXCEPTION, e);
+@@ -548,6 +573,7 @@ public abstract class Structure<T extends Schema> implements Savable, Region {
+ 
+     protected void copyData(int[] copyRegion, Builder b) {
+         b.Byte("upDir", (byte) upDirection.ordinal());
++        if (mirrored) b.Byte("mirrored", (byte) 1);
+     }
+ 
+     public final void paste(int[] pasteRegion, CompoundTag tag) {
+@@ -558,6 +584,7 @@ public abstract class Structure<T extends Schema> implements Savable, Region {
+         if (tag.has("upDir")) {
+             setUpDirection(Direction.values[tag.Byte("upDir", (byte) 0)]);
+         }
++        setMirrored(tag.Byte("mirrored", (byte) 0) == 1);
+     }
+ 
+     @Override
+@@ -570,6 +597,8 @@ public abstract class Structure<T extends Schema> implements Savable, Region {
+                 .Byte("upDir", (byte) upDirection.ordinal())
+                 .Byte("version", version);
+ 
++        if (mirrored) b.Byte("mirrored", (byte) 1);
++
+         if (components.length > 0) {
+             b.List("Components", TagType.Compound);
+             for (Component c : components)
+@@ -583,6 +612,7 @@ public abstract class Structure<T extends Schema> implements Savable, Region {
+         if (tag.has("upDir")) {
+             setUpDirection(Direction.values[tag.Byte("upDir", (byte) 0)]);
+         }
++        setMirrored(tag.Byte("mirrored", (byte) 0) == 1);
+ 
+         if (components.length > 0) {
+             try {
