@@ -1,0 +1,20 @@
+name: APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 11
+      - run: git apply --ignore-whitespace spiegeln.patch
+      - run: keytool -genkeypair -keystore "$HOME/key.jks" -alias key -storepass android123 -keypass android123 -keyalg RSA -validity 10000 -dname CN=Test
+      - run: bash gradlew android:assembleFullDebug -Pkeypass_file="$HOME/key.jks" -Pkeypass_alias=key -Pkeypass_pwd=android123
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: android/build/outputs/apk/full/debug/*.apk
